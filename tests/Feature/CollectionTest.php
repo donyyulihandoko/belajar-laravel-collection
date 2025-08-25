@@ -6,6 +6,9 @@ use App\Data\Person;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Tests\TestCase;
+use Illuminate\Support\LazyCollection;
+
+use function PHPUnit\Framework\isEmpty;
 
 class CollectionTest extends TestCase
 {
@@ -253,5 +256,231 @@ class CollectionTest extends TestCase
         self::assertTrue($collection->contains(function ($item) {
             return $item == 'Dony';
         }));
+    }
+
+    public function testGrupBy()
+    {
+        $collection = collect([
+            [
+                'name' => 'dony',
+                'departement' => 'IT'
+            ],
+            [
+                'name' => 'dika',
+                'departement' => 'IT'
+            ],
+            [
+                'name' => 'rama',
+                'departement' => 'IT'
+            ],
+            [
+                'name' => 'duta',
+                'departement' => 'HR'
+            ],
+            [
+                'name' => 'satria',
+                'departement' => 'HR'
+            ],
+            [
+                'name' => 'rafa',
+                'departement' => 'HR'
+            ],
+        ]);
+
+        $result = $collection->groupBy('departement');
+
+        self::assertEquals([
+            'IT' => collect([
+                [
+                    'name' => 'dony',
+                    'departement' => 'IT'
+                ],
+                [
+                    'name' => 'dika',
+                    'departement' => 'IT'
+                ],
+                [
+                    'name' => 'rama',
+                    'departement' => 'IT'
+                ],
+            ]),
+            'HR' => collect([
+                [
+                    'name' => 'duta',
+                    'departement' => 'HR'
+                ],
+                [
+                    'name' => 'satria',
+                    'departement' => 'HR'
+                ],
+                [
+                    'name' => 'rafa',
+                    'departement' => 'HR'
+                ],
+            ])
+        ], $result->all());
+
+        $result2 = $collection->groupBy(function ($value, $key) {
+            return strtolower($value['departement']);
+        });
+
+        self::assertEquals([
+            'it' => collect([
+                [
+                    'name' => 'dony',
+                    'departement' => 'IT'
+                ],
+                [
+                    'name' => 'dika',
+                    'departement' => 'IT'
+                ],
+                [
+                    'name' => 'rama',
+                    'departement' => 'IT'
+                ],
+            ]),
+            'hr' => collect([
+                [
+                    'name' => 'duta',
+                    'departement' => 'HR'
+                ],
+                [
+                    'name' => 'satria',
+                    'departement' => 'HR'
+                ],
+                [
+                    'name' => 'rafa',
+                    'departement' => 'HR'
+                ],
+            ])
+        ], $result2->all());
+    }
+
+    public function testSlice()
+    {
+        $collection = collect([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        $result = $collection->slice(3);
+
+        self::assertEqualsCanonicalizing([4, 5, 6, 7, 8, 9], $result->all());
+
+        $result2 = $collection->slice(3, 2);
+        self::assertEqualsCanonicalizing([4, 5], $result2->all());
+    }
+
+    public function testTake()
+    {
+        $collection = collect([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        $result1 = $collection->take(3);
+        self::assertEqualsCanonicalizing([1, 2, 3], $result1->all());
+
+        $result2 = $collection->takeUntil(function ($value, $key) {
+            return $value == 3;
+        });
+        self::assertEqualsCanonicalizing([1, 2], $result2->all());
+
+        $result3 = $collection->takeWhile(function ($value, $key) {
+            return $value < 3;
+        });
+        self::assertEqualsCanonicalizing([1, 2], $result3->all());
+    }
+
+    public function testChunk()
+    {
+        $collection = collect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        $result = $collection->chunk(3);
+        self::assertEqualsCanonicalizing([1, 2, 3], $result->all()[0]->all());
+        self::assertEqualsCanonicalizing([4, 5, 6], $result->all()[1]->all());
+        self::assertEqualsCanonicalizing([7, 8, 9], $result->all()[2]->all());
+        self::assertEqualsCanonicalizing([10], $result->all()[3]->all());
+    }
+
+    public function testFirst()
+    {
+        $collection = collect([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        $result = $collection->first();
+        self::assertEqualsCanonicalizing(1, $result);
+
+        $result2 = $collection->first(function ($value, $key) {
+            return $value > 5;
+        });
+        self::assertEqualsCanonicalizing(6, $result2);
+
+        $result3 = $collection->last();
+        self::assertEqualsCanonicalizing(9, $result3);
+
+        $result4 = $collection->last(function ($value, $key) {
+            return $value < 5;
+        });
+        self::assertEqualsCanonicalizing(4, $result4);
+    }
+
+    public function testRandom()
+    {
+        $collection = collect([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        $result = $collection->random();
+        self::assertTrue(in_array($result, [1, 2, 3, 4, 5, 6, 7, 8, 9]));
+
+        // $result2 = $collection->random(5);
+        // self::assertEquals([1, 2, 3, 4, 5], $result2->all());
+    }
+
+    public function testExistingValue()
+    {
+        $collection = collect([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        self::assertFalse($collection->isEmpty());
+        self::assertTrue($collection->isNotEmpty());
+        self::assertTrue($collection->contains(2));
+        self::assertTrue($collection->contains(function ($value) {
+            return $value == 5;
+        }));
+        self::assertFalse($collection->contains(10));
+    }
+
+    public function testOrdering()
+    {
+        $collection = collect([2, 4, 5, 6, 7, 1, 8, 9, 3]);
+        $result = $collection->sort();
+        self::assertEqualsCanonicalizing([1, 2, 3, 4, 5, 6, 7, 8, 9], $result->all());
+        $result = $collection->sortDesc();
+        self::assertEqualsCanonicalizing([9, 8, 7, 6, 5, 4, 3, 2, 1], $result->all());
+    }
+
+    public function testAgregate()
+    {
+        $collection = collect([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        $result1 = $collection->sum();
+        self::assertEquals(45, $result1);
+
+        $result2 = $collection->average();
+        self::assertEquals(5, $result2);
+
+        $result3 = $collection->min();
+        self::assertEquals(1, $result3);
+
+        $result4 = $collection->max();
+        self::assertEquals(9, $result4);
+    }
+
+    public function testReduce()
+    {
+        $collection = collect([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        $result = $collection->reduce(function ($carry, $item) {
+            return $carry + $item;
+        });
+        self::assertEquals(45, $result);
+    }
+
+    public function testLazyCollection()
+    {
+        $collection = LazyCollection::make(function () {
+            $value = 0;
+            while (true) {
+                yield $value;
+                $value++;
+            }
+        });
+
+        $result = $collection->take(10);
+        self::assertEqualsCanonicalizing([0, 1, 2, 3, 4, 5, 6, 7, 8, 9,], $result->all());
     }
 }
